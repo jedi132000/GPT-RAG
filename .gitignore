@@ -53,3 +53,5 @@ logs/
 
 # pyenv
 .python-version
+# Gradio certificates and cache
+.gradio/

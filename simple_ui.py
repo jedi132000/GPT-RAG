@@ -214,12 +214,13 @@ def create_simple_interface():
     css = """
     /* WCAG-compliant color scheme with modern chat design */
     body, .gradio-container {
-        background: #f5f7fa !important;
+        background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%) !important;
         font-family: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif !important;
         color: #2c3e50 !important;
         font-size: 16px !important;
         line-height: 1.6 !important;
         font-weight: 400 !important;
+        padding: 20px !important;
     }
     
     /* Modern brand header with gradient */
@@ -252,9 +253,9 @@ def create_simple_interface():
     .chat-container {
         background: #ffffff !important;
         border-radius: 16px !important;
-        padding: 24px !important;
-        margin: 16px 0 !important;
-        box-shadow: 0 4px 20px rgba(0,0,0,0.08) !important;
+        padding: 32px !important;
+        margin: 24px 0 !important;
+        box-shadow: 0 8px 32px rgba(0,0,0,0.12) !important;
         border: 1px solid #e1e8ed !important;
     }
     
@@ -400,6 +401,14 @@ def create_simple_interface():
         opacity: 0.6 !important;
         cursor: not-allowed !important;
         transform: none !important;
+    }
+    
+    /* Section dividers */
+    .section-divider {
+        height: 1px !important;
+        background: linear-gradient(90deg, transparent, #e2e8f0, transparent) !important;
+        margin: 32px 0 !important;
+        border: none !important;
     }
     
     /* Action buttons (copy, regenerate, etc.) */
@@ -663,6 +672,7 @@ def create_simple_interface():
             <h1>GPT-RAG Simple</h1>
             <p>Intelligent Conversations with Advanced Retrieval & Web Search</p>
         </div>
+        <hr class="section-divider">
         ''')
         
         # Main Chat Layout with Sidebar
@@ -677,13 +687,15 @@ def create_simple_interface():
                         btn = gr.Button(prompt, elem_classes="suggestion-chip", size="sm")
                         suggestion_buttons.append(btn)
                 
+                gr.HTML('<hr class="section-divider">')
+                
                 # Modern Chat Interface
                 gr.HTML('<div style="margin: 24px 0 8px;"><h3 style="color: #4a5568;">💬 Conversation</h3></div>')
                 
                 # Enhanced chatbot with modern styling
                 chatbot = gr.Chatbot(
                     label="",
-                    avatar_images=("👤", "🤖"),
+                    avatar_images=("assets/user_avatar.svg", "assets/bot_avatar.svg"),
                     height=450,
                     show_copy_button=True,
                     type="messages",
@@ -701,7 +713,7 @@ def create_simple_interface():
                 with gr.Row():
                     msg = gr.Textbox(
                         label="",
-                        placeholder="Type your message... (Shift+Enter for new line, Enter to send)",
+                        placeholder="Type your message here... (Shift+Enter for new line, Enter to send)",
                         lines=1,
                         max_lines=5,
                         scale=4,
@@ -715,10 +727,15 @@ def create_simple_interface():
                 gr.HTML('</div>')
                 
                 # Message Action Buttons (for last message)
+                gr.HTML('<div style="margin-top: 16px;"><h4 style="color: #4a5568; font-size: 14px;">Actions:</h4></div>')
                 with gr.Row():
-                    regenerate_btn = gr.Button("🔄 Regenerate", variant="secondary", elem_classes="action-button", size="sm")
-                    copy_btn = gr.Button("📋 Copy Last", variant="secondary", elem_classes="action-button", size="sm")
-                    export_btn = gr.Button("📥 Export Chat", variant="secondary", elem_classes="action-button", size="sm")
+                    with gr.Column(scale=2):
+                        with gr.Row():
+                            regenerate_btn = gr.Button("🔄 Regenerate", variant="secondary", elem_classes="action-button", size="sm")
+                            copy_btn = gr.Button("📋 Copy Last", variant="secondary", elem_classes="action-button", size="sm")
+                    with gr.Column(scale=1):
+                        export_btn = gr.Button("📥 Export", variant="secondary", elem_classes="action-button", size="sm")
+                        settings_btn = gr.Button("⚙️ Settings", variant="secondary", elem_classes="action-button", size="sm")
                 
                 # Reaction System
                 gr.HTML('<div style="margin-top: 16px;"><h4 style="color: #4a5568; font-size: 14px;">Rate the last response:</h4></div>')
@@ -776,6 +793,13 @@ def create_simple_interface():
         
         # Export Results Display
         export_result = gr.Markdown("", visible=False)
+        
+        # Settings Modal
+        with gr.Accordion("⚙️ Settings", open=False, visible=False) as settings_accordion:
+            gr.Markdown("### Chat Settings")
+            clear_history_btn = gr.Button("🗑️ Clear Chat History", variant="secondary", size="sm")
+            gr.Markdown("### Analytics")
+            reset_analytics_btn = gr.Button("🔄 Reset Analytics", variant="secondary", size="sm")
         
         # Enhanced Event Handlers with Modern Features
         def enhanced_chat_with_loading(message, history):
@@ -880,7 +904,7 @@ def create_simple_interface():
                 # Remove the last assistant response
                 new_history = [msg for msg in history if not (msg["role"] == "assistant" and msg == history[-1])]
                 # Regenerate response
-                updated_history, _, _, _ = enhanced_chat_with_loading(last_user_msg, new_history[:-1])
+                updated_history, _, _, _, _, _, _ = enhanced_chat_with_loading(last_user_msg, new_history[:-1])
                 return updated_history, "Response regenerated!"
             
             return history, "Could not find previous message to regenerate."
@@ -1014,11 +1038,13 @@ def create_simple_interface():
             outputs=[char_counter]
         )
         
-        # Suggestion button handlers
+        # Suggestion button handlers - now auto-send
         for i, btn in enumerate(suggestion_buttons):
+            suggestion_text = SUGGESTED_PROMPTS[i]
             btn.click(
-                lambda idx=i: handle_suggestion_click(SUGGESTED_PROMPTS[idx]),
-                outputs=[msg, char_counter]
+                lambda history, text=suggestion_text: enhanced_chat_with_loading(text, history),
+                inputs=[chatbot],
+                outputs=[chatbot, msg, loading_indicator, char_counter, questions_card, avg_time_card, success_card]
             )
         
         # Action button handlers
@@ -1065,6 +1091,24 @@ def create_simple_interface():
             submit_detailed_feedback_with_analytics,
             inputs=[rating_slider, feedback_text],
             outputs=[feedback_result, questions_card, avg_time_card, success_card, analytics_display]
+        )
+        
+        # Settings button
+        settings_btn.click(
+            lambda: gr.update(visible=True),
+            outputs=[settings_accordion]
+        )
+        
+        # Clear history button
+        clear_history_btn.click(
+            clear_chat_history,
+            outputs=[chatbot, export_result]
+        )
+        
+        # Reset analytics button
+        reset_analytics_btn.click(
+            lambda: (analytics.reset_stats(), "Analytics reset!", update_all_analytics()),
+            outputs=[export_result, questions_card, avg_time_card, success_card, analytics_display]
         )
     
     return demo
